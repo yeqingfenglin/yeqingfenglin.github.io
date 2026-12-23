@@ -16,7 +16,9 @@ jobs:
     timeout-minutes: 12
     permissions:
       contents: read
-    steps:
+    outputs:
+      retry: ${{ steps.generate.outputs.retry }}
+    steps: &build_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -27,13 +29,38 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: scripts
       - run: node --test scripts/*.test.mjs
-      - run: node scripts/build.mjs
+      - name: Build public pages
+        id: generate
+        shell: bash
+        run: |
+          rc=0
+          node scripts/build.mjs || rc=$?
+          if [[ $rc == 75 && "$GITHUB_JOB" == build ]]; then
+            echo "::warning::Source unavailable. Retrying once on a fresh runner."
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+          else
+            exit "$rc"
+          fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.generate.outputs.retry != 'true'
         with:
           path: dist
           retention-days: 1
-  deploy:
+  retry:
     needs: build
+    if: needs.build.outputs.retry == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps: *build_steps
+  deploy:
+    needs: [build, retry]
+    # A skipped retry is normal. Never deploy after a failed or cancelled job.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.retry.result == 'success' ||
+       (needs.retry.result == 'skipped' && needs.build.outputs.retry != 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -6,38 +6,51 @@ export const origin = 'https://www.yqflpt.space';
 const hosts = new Set([origin, 'https://yqflpt.space', 'https://yeqingfenglin.github.io']);
 const keyHash = text => createHash('sha256').update(text).digest('hex');
 
-async function readBytes(url, options, limit, label) {
+// Only transient source failures should request a second runner. Never retry
+// a broken link, rejected request or invalid profile as a successful build.
+export class TemporarySourceError extends Error {}
+class RejectedSourceError extends Error {}
+
+// The profile function reads storage in Beijing. Try two nearby execution
+// regions before leaving placement to the service. Never send these headers
+// to storage or to a visitor's browser.
+const profileRegions = ['ap-northeast-2', 'ap-northeast-1', null];
+
+async function readBytes(url, options, limit, label, regions) {
   // Do not let errors or logs echo a transient download URL.
   let status = 'unavailable';
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const result = await fetch(url, { ...options, signal: AbortSignal.timeout(75000), redirect: 'error' });
+      const region = regions?.[attempt];
+      const headers = region ? { ...options.headers, 'x-region': region } : options.headers;
+      const signal = AbortSignal.timeout(regions ? 12000 : 75000);
+      const result = await fetch(url, { ...options, headers, signal, redirect: 'error' });
       status = result.status;
       if (!result.ok) {
         await result.body?.cancel();
-        if (status < 500 && status !== 429 && status !== 408) break;
+        if (status < 500 && status !== 429 && status !== 408) throw new RejectedSourceError(label + ': HTTP ' + status);
       } else {
         if (Number(result.headers.get('content-length')) > limit) {
           await result.body?.cancel();
-          status = 'too large';
-          break;
+          throw new RejectedSourceError(label + ': too large');
         }
         const chunks = [];
         let bytes = 0;
         for await (const chunk of result.body) {
           bytes += chunk.length;
-          if (bytes > limit) throw new Error('too large');
+          if (bytes > limit) throw new RejectedSourceError(label + ': too large');
           chunks.push(chunk);
         }
         if (bytes) return Buffer.concat(chunks);
         status = 'empty body';
       }
     } catch (error) {
-      status = error.cause?.code || error.name;
+      if (error instanceof RejectedSourceError) throw error;
+      status = error.name === 'TimeoutError' ? 'timeout' : 'network error';
     }
     if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
   }
-  throw new Error(label + ': ' + status);
+  throw new TemporarySourceError(label + ': ' + status);
 }
 
 export async function readProfile(id) {
@@ -50,7 +63,7 @@ export async function readProfile(id) {
     method: 'POST',
     headers: { apikey: key, 'Content-Type': 'application/json', Origin: origin, Authorization: 'Bearer ' + key },
     body: JSON.stringify({action:'get-public-profile', profileId:id})
-  }, 4 * 1024 * 1024, 'Profile ' + id);
+  }, 4 * 1024 * 1024, 'Profile ' + id, profileRegions);
   let body;
   try { body = JSON.parse(bytes.toString('utf8')); } catch { throw new Error('Invalid public response'); }
   const p = body.profile;

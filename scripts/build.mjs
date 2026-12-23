@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { join, dirname, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
-import { ids, origin, readProfile, attachmentKey, planAsset, fetchAsset } from './source.mjs';
+import { ids, origin, readProfile, attachmentKey, planAsset, fetchAsset, TemporarySourceError } from './source.mjs';
 import { addProfileSEO, writeSiteSEO } from './seo.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -101,5 +101,11 @@ export async function build(dir) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await build(process.argv[2] ? resolve(process.argv[2]) : join(root,'dist'));
+  try {
+    await build(process.argv[2] ? resolve(process.argv[2]) : join(root,'dist'));
+  } catch (error) {
+    if (!(error instanceof TemporarySourceError)) throw error;
+    console.error(error.message);
+    process.exitCode = 75; // EX_TEMPFAIL: try once more in a clean job.
+  }
 }
