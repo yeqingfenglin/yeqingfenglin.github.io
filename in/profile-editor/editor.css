@@ -124,13 +124,15 @@ body { padding-bottom: 96px; }
 .section-tools [data-section-action="remove"] { color: var(--danger); border-color: transparent; }
 .section-tools button:not(:disabled):is(:hover, :focus-visible) { border-color: currentColor; background: var(--soft); }
 .section-tools button:disabled, .section-manager-bar :disabled { opacity: .42; cursor: not-allowed; }
-#profile-sections .editable-text, #profile-sections .editable-rich {
+/* The introduction uses the original page heading and lead paragraph styles. */
+#about .section-tools { margin-top: 1.1rem; }
+#profile-sections > section:not(#about) :is(.editable-text, .editable-rich) {
   border-radius: .25rem;
   border: 1px solid var(--line);
   overflow-wrap: anywhere;
   scroll-margin-top: 14rem;
 }
-#profile-sections .editable-text { font-size: 1.5rem; line-height: 1.3; margin: 0 0 .8rem; }
+#profile-sections > section:not(#about) .editable-text { font-size: 1.5rem; line-height: 1.3; margin: 0 0 .8rem; }
 #profile-sections .editable-text:focus, #profile-sections .editable-rich:focus { outline: 2px solid var(--link); outline-offset: 0; }
 #profile-sections .editable-text[aria-invalid] { outline: 2px solid var(--danger); outline-offset: 0; }
 #profile-sections [data-placeholder]:empty::before { content: attr(data-placeholder); color: var(--muted); opacity: .6; pointer-events: none; }

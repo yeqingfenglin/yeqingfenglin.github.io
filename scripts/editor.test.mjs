@@ -170,6 +170,29 @@ test('a slow save and responses from previous checks cannot overwrite newer edit
 
 const sectionIds = app => [...app.el('profile-sections').children].map(section => section.id);
 const action = (app, id, name) => app.el(id).querySelector('[data-section-action="' + name + '"]').click();
+
+for (const [id, aboutHeading] of [['dengjie','Welcome to my academic homepage!'], ['wangboning','About Boning Wang']]) {
+  test('About Me links to the editable original heading and introduction for ' + id, async t => {
+    const aboutHtml = '<p>First paragraph.</p><p><a href="https://example.org/" target="_blank" rel="noopener noreferrer">Second</a></p>';
+    const app = await fixture(t, id, {aboutHeading, aboutHtml});
+    const about = app.el('about');
+    const [h1, note, lead, controls] = about.children;
+    assert.ok(h1.matches('h1[contenteditable="true"]'));
+    assert.equal(h1.textContent, aboutHeading);
+    assert.ok(note.matches('p.last-updated'));
+    assert.ok(lead.matches('.lead[contenteditable="true"]'));
+    assert.equal(lead.innerHTML, aboutHtml);
+    assert.ok(controls.matches('.section-tools'));
+    const link = app.el('section-index').querySelector('a[href="#about"]');
+    assert.equal(link.textContent, 'About Me');
+    assert.equal(link.title, aboutHeading);
+    await app.save();
+    const saved = app.requests.at(-1).profile;
+    assert.equal(saved.aboutHeading, aboutHeading);
+    assert.equal(saved.aboutHtml, aboutHtml);
+  });
+}
+
 function writeSection(app, section, selector, markup) {
   const field = section.querySelector(selector);
   field.innerHTML = markup;

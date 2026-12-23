@@ -18,7 +18,9 @@
   const clone = id => document.getElementById(id).content.firstElementChild.cloneNode(true);
 
   function prepare(section) {
-    section.prepend(clone('section-tools'));
+    const controls = clone('section-tools');
+    if (section.id === 'about') section.append(controls);
+    else section.prepend(controls);
     heading(section).setAttribute('aria-required', 'true');
     heading(section).dataset.placeholder = '输入标题';
     return section;
@@ -43,7 +45,7 @@
     tools.querySelector('.section-position').textContent = count;
     heading(section).setAttribute('aria-label', count + '标题');
     body(section).setAttribute('aria-label', label + '正文');
-    index.children[position].textContent = label;
+    index.children[position].textContent = section.id === 'about' ? 'About Me' : label;
     index.children[position].title = label;
   }
 

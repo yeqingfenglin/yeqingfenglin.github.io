@@ -29,7 +29,7 @@ for (const id of ['dengjie','wangboning']) test('static public rendering and leg
   t.after(()=>dom.window.close());
   const doc = dom.window.document;
   assert.deepEqual([...doc.querySelectorAll('.section-links a')].map(a => [a.hash, a.textContent]), [
-    ['#about', 'About'], ['#research', 'Research Interests'], ['#publications', 'Selected Publications'],
+    ['#about', 'About Me'], ['#research', 'Research Interests'], ['#publications', 'Selected Publications'],
     ['#education', 'Education'], ['#teaching', 'Teaching']
   ]);
   assert.equal(doc.querySelector('#profile-about').textContent,'2026.\u00a0 Unchanged & exact.');
@@ -87,7 +87,7 @@ test('the navigation follows section order, rich headings, and custom downloads'
   t.after(() => dom.window.close());
   const doc = dom.window.document;
   assert.deepEqual(anchors(doc), [
-    ['#education','Appointments'], ['#'+custom,'Notes & Talks'], ['#about','About'], ['#'+other,'笔记 <Math>']
+    ['#education','Appointments'], ['#'+custom,'Notes & Talks'], ['#about','About Me'], ['#'+other,'笔记 <Math>']
   ]);
   assert.equal(doc.querySelector('.section-links a[href="#about"]').title,profile.aboutHeading);
   assert.equal(doc.querySelector('.section-links a *'),null);
@@ -114,7 +114,8 @@ test('renaming keeps anchors stable, removal unpublishes downloads, and zero sec
     const dom = new JSDOM(html);
     t.after(() => dom.window.close());
     const doc = dom.window.document;
-    assert.deepEqual(anchors(doc), sections.length ? [['#about','Biography'],['#'+custom,'New title']] : []);
+    assert.deepEqual(anchors(doc), sections.length ? [['#about','About Me'],['#'+custom,'New title']] : []);
+    if (sections.length) assert.equal(doc.querySelector('#profile-about-heading').textContent, 'Biography');
     assert.equal(doc.querySelectorAll('h1').length,1);
     assert.ok(doc.querySelector('#profile-updated'));
     assert.equal(doc.querySelector('.academic-main').children.length,sections.length);

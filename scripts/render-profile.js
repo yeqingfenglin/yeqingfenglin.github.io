@@ -22,7 +22,6 @@
 
   const builtins = ['about', 'research', 'publications', 'education', 'teaching'];
   const customId = /^sec-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  const greetings = new Set(['Welcome to my academic homepage!', 'About Jie Deng', 'About Boning Wang']);
 
   function customSection({ id, heading, headingHtml, html }) {
     if (!customId.test(id) || typeof heading !== 'string' || !heading.trim() || typeof html !== 'string') {
@@ -67,7 +66,7 @@
       if (!label) throw new Error('Missing public section heading');
       const link = document.createElement('a');
       link.href = '#' + id;
-      link.textContent = id === 'about' && greetings.has(label) ? 'About' : label;
+      link.textContent = id === 'about' ? 'About Me' : label;
       link.title = label;
       nav.append(link);
       return section;
