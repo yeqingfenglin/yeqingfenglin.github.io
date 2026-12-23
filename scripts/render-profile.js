@@ -1,11 +1,7 @@
 (function () {
   'use strict';
 
-  const profileId = document.body.dataset.profileId;
-  const config = window.SITE_SUPABASE_CONFIG || {};
-  const contentConfig = window.SITE_CONTENT_CONFIG || { gatewayFunction: 'cos-content' };
-  const { safeUrl, safeImageUrl, sanitizeHtml } = window.ProfileContent;
-
+  const { safeImageUrl, sanitizeHtml } = window.ProfileContent;
   function setText(id, value) {
     const element = document.getElementById(id);
     if (element && typeof value === 'string' && value.trim()) element.textContent = value;
@@ -97,25 +93,12 @@
     }
     if (profile.updatedAt) {
       const updated = new Date(profile.updatedAt);
-      if (!Number.isNaN(updated.getTime())) setText('profile-updated', `Last updated: ${updated.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`);
+      if (!Number.isNaN(updated.getTime())) setText('profile-updated', `Last updated: ${updated.toLocaleDateString('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric' })}`);
     }
     // Files are managed in the editor and linked explicitly from profile text.
     const section = document.querySelector('.profile-files-section');
     if (section) section.hidden = true;
   }
 
-  async function loadProfile() {
-    if (!profileId || !window.supabase?.createClient || !config.url || !config.publishableKey) return;
-    try {
-      const client = window.supabase.createClient(String(config.url).replace(/\/$/, ''), config.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data, error } = await client.functions.invoke(contentConfig.gatewayFunction || 'cos-content', { body: { action: 'get-public-profile', profileId } });
-      if (error) throw error;
-      if (data?.profile) renderProfile(data.profile);
-    } catch (error) {
-      console.warn('The saved public profile could not be loaded; the page fallback remains visible.', error);
-    }
-  }
-
-  loadProfile();
+  window.renderProfile = renderProfile;
 })();
-

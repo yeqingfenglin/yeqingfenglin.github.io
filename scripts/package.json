@@ -1,0 +1,1 @@
+{"name":"yqfl-public-pages","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"test":"node --test","build":"node build.mjs"},"dependencies":{"jsdom":"27.4.0"}}

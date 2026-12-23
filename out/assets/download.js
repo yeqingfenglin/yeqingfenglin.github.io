@@ -13,25 +13,22 @@
       const profileId = params.get('profile');
       const key = params.get('key');
       if (!['dengjie', 'wangboning'].includes(profileId) || !key) throw new Error('下载链接不完整。');
-      const config = window.SITE_SUPABASE_CONFIG || {};
-      const client = window.supabase.createClient(config.url, config.publishableKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-      // Resolve a fresh signed URL on every visit; never store expiring COS URLs in profile text.
-      const { data, error } = await client.functions.invoke(window.SITE_CONTENT_CONFIG?.gatewayFunction || 'cos-content', { body: { action: 'get-public-profile', profileId } });
-      if (error || data?.error) throw new Error('暂时无法获取文件，请稍后重试。');
-      const file = data?.profile?.files?.find(item => item.key === key);
-      if (!file || !/^https:\/\//i.test(file.url || '')) throw new Error('文件尚未保存或已被移除。');
-      open.href = file.url;
+      // Old bookmarks use a profile and object key. Resolve only published files.
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+      const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+      const response = await fetch('/out/download/links.json', { credentials:'omit', redirect:'error', cache:'no-cache' });
+      if (!response.ok) throw new Error('暂时无法获取文件，请稍后重试。');
+      const file = (await response.json())[profileId]?.[hash];
+      if (!file || !file.path.startsWith('/out/' + profileId + '/files/' + hash.slice(0,24) + '.') ||
+          !/^\/out\/[a-z]+\/files\/[a-f0-9]{24}\.[a-z0-9]+$/.test(file.path)) throw new Error('文件尚未发布或已被移除。');
+      open.href = file.path;
       status.textContent = `正在下载：${file.name}`;
-      const response = await fetch(file.url, { credentials: 'omit' });
-      if (!response.ok) throw new Error('文件下载失败，请重试或直接打开文件。');
-      const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement('a');
-      anchor.href = url;
+      anchor.href = file.path;
       anchor.download = String(file.name || 'download').replace(/[\\/]/g, '-');
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
       status.textContent = `已开始下载：${file.name}。若未弹出下载，可点击“重新下载”。`;
     } catch (error) {
       status.textContent = error.message || '下载失败，请重试。';

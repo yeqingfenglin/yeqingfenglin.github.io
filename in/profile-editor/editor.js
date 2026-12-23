@@ -58,6 +58,96 @@
     target.style.color = isError ? 'var(--danger)' : 'var(--accent)';
   }
 
+  const publicationStatus = document.getElementById('publication-status');
+  const retryButton = document.getElementById('republish-button');
+  let publicationTask;
+
+  function showPublication(message, retry = false) {
+    publicationStatus.textContent = message;
+    publicationStatus.hidden = !message;
+    retryButton.hidden = !retry;
+  }
+
+  function startPublicationTask() {
+    publicationTask?.abort();
+    publicationTask = new AbortController();
+    return publicationTask.signal;
+  }
+
+  // Only the public version marker confirms deployment. Keep this status separate
+  // from the unsaved edits the user may be making while Pages is building.
+  function checkPublication(updatedAt, publication) {
+    const signal = startPublicationTask();
+    const expected = Date.parse(updatedAt);
+    if (!Number.isFinite(expected)) {
+      showPublication('缺少版本时间，暂时无法确认上线状态', true);
+      return;
+    }
+    const queued = publication === 'queued';
+    const deadline = Date.now() + 180000;
+    let delay = 5000;
+    let timer;
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+
+    function schedule() {
+      timer = setTimeout(check, Math.min(delay, Math.max(0, deadline - Date.now())));
+      delay = Math.min(30000, delay * 2);
+    }
+
+    async function check() {
+      if (signal.aborted) return;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        showPublication('尚未确认上次保存的版本已上线', true);
+        return;
+      }
+      const request = new AbortController();
+      const abort = () => request.abort();
+      signal.addEventListener('abort', abort, { once: true });
+      const timeout = setTimeout(abort, Math.min(8000, remaining));
+      let marker;
+      try {
+        const response = await fetch('/out/' + profileId + '/published.json?v=' + Date.now(), {
+          cache: 'no-store', credentials: 'omit', redirect: 'error', signal: request.signal
+        });
+        if (response.ok) marker = await response.json();
+      } catch (_) {
+        // A deployment in progress can temporarily have a missing or stale marker.
+      } finally {
+        clearTimeout(timeout);
+        signal.removeEventListener('abort', abort);
+      }
+      if (signal.aborted) return;
+      const published = marker?.profileId === profileId ? Date.parse(marker.updatedAt) : NaN;
+      if (published >= expected) {
+        showPublication(published === expected ? '上次保存的版本已上线' : '公开主页已有更新版本');
+      } else if (queued) {
+        schedule();
+      } else {
+        const reason = publication === 'unconfigured' ? '尚未配置自动发布' :
+          publication === 'delayed' ? '发布请求未获确认' : '尚未确认上线状态';
+        showPublication(reason, true);
+      }
+    }
+
+    showPublication(queued ? '发布已排队，正在等待上线' : '正在核对公开版本…');
+    if (queued) schedule();
+    else check();
+  }
+
+  retryButton.addEventListener('click', async () => {
+    if (!savedProfile || fileUploadBusy || retryButton.hidden) return;
+    const signal = startPublicationTask();
+    showPublication('正在重新发布上次保存的版本…');
+    try {
+      const result = await gateway('republish-profile', { profileId });
+      if (signal.aborted) return;
+      checkPublication(savedProfile.updatedAt, result.ok ? result.publication : undefined);
+    } catch (_) {
+      if (!signal.aborted) showPublication('重新发布失败，已保存内容仍保留', true);
+    }
+  });
+
   function rememberFormatSelection() {
     const selection = window.getSelection();
     if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return;
@@ -277,8 +367,8 @@
         copy.textContent = '复制下载链接';
         copy.addEventListener('click', async () => {
           const url = downloadLink(file);
-          try { await navigator.clipboard.writeText(url); setStatus('下载链接已复制；新上传的文件需保存修改后生效', false); }
-          catch (_) { prompt('复制下载链接（新文件需保存修改后生效）：', url); }
+          try { await navigator.clipboard.writeText(url); setStatus('链接已复制，请插入正文并保存，等新版上线后再分享', false); }
+          catch (_) { prompt('复制下载链接，插入正文并保存，等新版上线后再分享。', url); }
         });
         item.appendChild(copy);
       }
@@ -395,7 +485,8 @@
     if (event.target.value) document.getElementById('link-url-input').value = event.target.value;
   });
   document.getElementById('link-insert-button').addEventListener('click', () => {
-    const url = document.getElementById('link-url-input').value.trim();
+    let url = document.getElementById('link-url-input').value.trim();
+    if (url.startsWith('/out/download/?')) url = new URL(url, window.location.origin).href;
     if (!/^(https?:\/\/|mailto:)/i.test(url)) return alert('请输入完整网址或选择文件下载链接。');
     document.getElementById('link-dialog').close();
     applyFormat('createLink', url);
@@ -419,7 +510,7 @@
       document.getElementById('link-url-input').value = url;
       document.getElementById('link-file-select').value = url;
       document.getElementById('link-upload-status').textContent = '下载链接已生成，插入后请保存修改。';
-      setStatus('下载链接已生成；点击“保存修改”后生效', false);
+      setStatus('链接已生成，请插入正文并保存，等新版上线后再分享', false);
     } catch (error) {
       renderFiles();
       document.getElementById('link-upload-status').textContent = `上传失败：${error.message}`;
@@ -470,25 +561,36 @@
     saveButton.disabled = true;
     restoreButton.disabled = true;
     fileUploadBusy = true;
-    document.getElementById('profile-files-input').disabled = true;
-    document.getElementById('link-upload-input').disabled = true;
+    const locked = ['profile-files-input', 'link-upload-input', 'profile-avatar-input', 'avatar-picker-button', 'remove-avatar-button'];
+    locked.forEach(id => { document.getElementById(id).disabled = true; });
+    retryButton.disabled = true;
+    setStatus('正在保存修改…', false);
     try {
       await uploadPendingAvatar();
       await uploadPendingFiles();
       const profile = collectProfile();
-      const { profile: saved } = await gateway('put-profile', { profileId, profile });
+      const { ok, profile: saved, publication } = await gateway('put-profile', { profileId, profile });
+      if (ok === false || (!saved && !ok)) throw new Error('未收到保存确认，请保留本页并重试。');
       if (saved && (!Object.hasOwn(saved, 'teachingHtml') || !Object.hasOwn(saved, 'textFormats'))) {
         throw new Error('后台尚未支持最新表格和文字格式，请先更新 cos-content 函数。当前编辑内容仍保留在页面中，请勿关闭页面。');
       }
-      applyProfile(saved || profile);
-      setStatus('修改已保存到 COS，公开主页刷新后即可看到', false);
+      const stored = saved || { ...profile, updatedAt: null };
+      if (JSON.stringify(collectProfile()) === JSON.stringify(profile)) {
+        applyProfile(stored);
+        setStatus('修改已保存到 COS', false);
+      } else {
+        // A slow POST must not replace text typed after the save request.
+        savedProfile = structuredClone(stored);
+        setStatus('已保存到 COS，另有新修改尚未保存', false);
+      }
+      checkPublication(stored.updatedAt, publication);
     } catch (error) {
       console.error(error);
       setStatus(`保存失败：${error.message}`, true);
     } finally {
       fileUploadBusy = false;
-      document.getElementById('profile-files-input').disabled = false;
-      document.getElementById('link-upload-input').disabled = false;
+      locked.forEach(id => { document.getElementById(id).disabled = false; });
+      retryButton.disabled = false;
       saveButton.disabled = false;
       restoreButton.disabled = false;
     }
@@ -509,6 +611,7 @@
       if (!profileId) throw new Error('当前管理员没有被分配个人主页编辑权限。');
       const result = await gateway('get-profile-editor', { profileId });
       applyProfile(result.profile || defaultProfile(profileId));
+      if (result.profile?.updatedAt) checkPublication(result.profile.updatedAt);
       document.getElementById('editor-loading').hidden = true;
       document.getElementById('editor-main').hidden = false;
       document.getElementById('save-bar').hidden = false;

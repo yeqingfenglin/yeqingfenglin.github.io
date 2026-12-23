@@ -24,7 +24,7 @@
   </header>
 
   <div class="editor-notice">
-    <strong>编辑提示：</strong>拖动文本框右下角可调整编辑大小。Education 和 Teaching 直接填写两列表格；将鼠标移到两列之间可拖动调整宽度。点击头像可选择照片，点击主页中的文字即可修改。选中个别文字后可用工具栏增加超链接。可在“增加超链接”中上传文件，给 PDF 等文字添加下载链接。文件不会自动显示在公开主页；保存修改后链接生效。头像上限 10 MB，普通文件上限 25 MB。
+    <strong>编辑提示：</strong>拖动文本框右下角可调整编辑大小。Education 和 Teaching 直接填写两列表格；将鼠标移到两列之间可拖动调整宽度。点击头像可选择照片，点击主页中的文字即可修改。选中个别文字后可用工具栏增加超链接。可在“增加超链接”中上传文件，给 PDF 等文字添加下载链接。只有正文中引用的附件会随主页发布，上传后请插入链接并保存。头像上限 10 MB，普通文件上限 25 MB。
   </div>
 
   <div class="format-toolbar" role="toolbar" aria-label="文字格式工具">
@@ -100,7 +100,7 @@
 
       <section id="files">
         <h2>文件下载链接（仅编辑器可见）</h2>
-        <p class="file-hint">上传文件后可复制下载链接，或选中正文中的 PDF 等文字，通过“增加超链接”选择文件。保存修改后链接生效，公开主页不会显示文件列表。</p>
+        <p class="file-hint">选中正文中的 PDF 等文字，点击“增加超链接”即可选用已上传的文件。只有正文中引用的附件会随主页发布。移除文件在正文中的全部链接后，新版上线时旧下载链接将失效。只要文件仍在此列表中，就能再次插入原链接。</p>
         <label class="file-picker" for="profile-files-input">上传文件并生成下载链接</label>
         <input id="profile-files-input" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.zip,.png,.jpg,.jpeg,.webp">
         <ul id="editor-files" class="editor-file-list"></ul>
@@ -114,7 +114,7 @@
     <label>网址或下载链接<input id="link-url-input" type="url" placeholder="https://… 或 mailto:…"></label>
     <label>使用已上传文件<select id="link-file-select"></select></label>
     <label class="file-picker">添加文件并生成超链接<input id="link-upload-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.zip,.png,.jpg,.jpeg,.webp"></label>
-    <p id="link-upload-status" role="status">新文件的下载链接在保存修改后生效。</p>
+    <p id="link-upload-status" role="status">请把文件链接插入正文并保存，等新版上线后再分享。</p>
     <div class="link-dialog-actions"><button id="link-cancel-button" type="button">取消</button><button id="link-insert-button" type="button">插入链接</button></div>
   </dialog>
 
@@ -123,6 +123,8 @@
 
   <div id="save-bar" class="save-bar" hidden>
     <span id="save-status" role="status">尚未保存新的修改</span>
+    <span id="publication-status" role="status" hidden></span>
+    <button id="republish-button" type="button" class="restore-button" hidden>重新发布已保存版本</button>
     <button id="restore-button" type="button" class="restore-button">恢复已保存内容</button>
     <button id="save-button" type="button" class="save-button">保存修改</button>
   </div>
@@ -132,7 +134,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/out/assets/profile-content.js?v=20260905-fixed-tables"></script>
   <script src="/in/profile-editor/experience-editor.js?v=20260905-prepend"></script>
-  <script src="/in/profile-editor/editor.js?v=20260905-avatar-signature"></script>
+  <script src="/in/profile-editor/editor.js?v=20261223-publication-status"></script>
 </body>
 </html>
 
