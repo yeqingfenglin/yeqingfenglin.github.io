@@ -73,7 +73,11 @@
               child.setAttribute('href', href);
               child.setAttribute('target', '_blank');
               child.setAttribute('rel', 'noopener noreferrer');
-            } else child.replaceWith(...Array.from(child.childNodes));
+            } else {
+              clean(child);
+              child.replaceWith(...Array.from(child.childNodes));
+              continue;
+            }
           }
           clean(child);
         } else if (child.nodeType !== Node.TEXT_NODE) child.remove();

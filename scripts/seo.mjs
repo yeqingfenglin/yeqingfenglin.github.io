@@ -48,7 +48,7 @@ function researchSummary(research) {
     return 'Research interests include ' + new Intl.ListFormat('en').format(terms) + '.';
   }
   const sentence = research.split(/(?<=[.!?。！？])\s+(?=[\p{Lu}\p{Script=Han}])/u)[0];
-  if (!sentence) return 'Research, publications, education and teaching.';
+  if (!sentence) return '';
   if (sentence.length > 145) return sentence.slice(0, 144).replace(/\s+\S*$/, '') + '…';
   return /[.!?。！？]$/u.test(sentence) ? sentence : sentence + '.';
 }
@@ -68,8 +68,8 @@ export function addProfileSEO(document, profileId, _profile) {
   const research = publicText(document, 'profile-research');
   const fullName = name.includes(alias) ? name : name + ' (' + alias + ')';
   const title = [fullName, 'Academic Homepage', affiliation].filter(Boolean).join(' | ');
-  const description = 'Academic profile of ' + fullName + (affiliation ? ' at ' + affiliation : '') + '. ' +
-    researchSummary(research);
+  const description = ['Academic profile of ' + fullName + (affiliation ? ' at ' + affiliation : '') + '.',
+    researchSummary(research)].filter(Boolean).join(' ');
   describe(document, path, title, description, 'profile');
 
   const person = { '@type': 'Person', '@id': url + '#person', name, alternateName: alias, url, description };

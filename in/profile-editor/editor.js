@@ -191,7 +191,7 @@
   function applySelectedStyle(property, value) {
     const range = savedFormatRange.cloneRange();
     const start = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer : range.startContainer.parentElement;
-    const editor = start.closest('[data-field]');
+    const editor = start.closest('.editable-text, .editable-rich');
     if (!editor || range.collapsed || !value) return false;
     const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
     const pieces = [];
@@ -268,7 +268,7 @@
     const merged = { ...defaultProfile(profileId), ...(profile || {}) };
     for (const field of ['title', 'location', 'email', 'linksHtml']) {
       const probe = document.createElement('div');
-      probe.innerHTML = String(merged[field] || '');
+      probe.innerHTML = window.ProfileContent.sanitizeHtml(merged[field] || '');
       const text = probe.textContent.replace(/\u00a0/g, ' ').trim();
       if (!text || /^(?:(?:Location|Email|Academic links|Academic title and affiliation)\s+)?to be added$/i.test(text)) merged[field] = 'to be added';
     }
@@ -289,6 +289,7 @@
         else element.textContent = value;
       }
     });
+    window.SectionEditor.load(merged, defaultProfile(profileId));
     window.ExperienceEditor.prepareAll();
     renderAvatar();
     document.getElementById('editor-brand').textContent = `修改 ${merged.displayName || defaults[profileId].displayName} 的主页`;
@@ -378,7 +379,7 @@
   }
 
   function collectProfile() {
-    const profile = { ...savedProfile, schemaVersion: 1, profileId, avatar: storedAvatar, files: storedFiles, textFormats: {} };
+    const profile = { ...savedProfile, schemaVersion: 2, profileId, avatar: storedAvatar, files: storedFiles, textFormats: {} };
     document.querySelectorAll('[data-field]').forEach(element => {
       const field = element.dataset.field;
       profile[field] = field.endsWith('Html') ? window.ProfileContent.sanitizeHtml(element.innerHTML).trim() : element.textContent.trim();
@@ -386,6 +387,7 @@
     });
     profile.displayName = document.querySelector('[data-field="displayName"]').textContent.trim();
     profile.initials = savedProfile?.initials || defaults[profileId].initials;
+    window.SectionEditor.collect(profile);
     return profile;
   }
 
@@ -550,12 +552,17 @@
     setStatus('头像将被移除，点击“保存修改”确认', false);
   });
   document.getElementById('profile-files-input').addEventListener('change', addFiles);
+  document.getElementById('profile-sections').addEventListener('input', event => {
+    if (event.target === event.currentTarget) savedFormatRange = null;
+  });
   document.getElementById('editor-main').addEventListener('input', () => setStatus('有尚未保存的修改', false));
   document.getElementById('restore-button').addEventListener('click', () => {
     if (!savedProfile || !confirm('恢复为最近一次已保存的内容？本次尚未保存的文字和待上传文件将被放弃。')) return;
     applyProfile(savedProfile);
   });
   document.getElementById('save-button').addEventListener('click', async () => {
+    const validationError = window.SectionEditor.validate();
+    if (validationError) return setStatus(validationError, true);
     const saveButton = document.getElementById('save-button');
     const restoreButton = document.getElementById('restore-button');
     saveButton.disabled = true;
@@ -568,13 +575,22 @@
     try {
       await uploadPendingAvatar();
       await uploadPendingFiles();
+      const error = window.SectionEditor.validate();
+      if (error) return setStatus(error, true);
       const profile = collectProfile();
-      const { ok, profile: saved, publication } = await gateway('put-profile', { profileId, profile });
+      const { ok, profile: saved, publication } = await gateway('put-profile', {
+        profileId, profile, baseUpdatedAt: savedProfile?.updatedAt
+      });
       if (ok === false || (!saved && !ok)) throw new Error('未收到保存确认，请保留本页并重试。');
+      if (!Array.isArray(saved?.sections) || saved.sections.length !== profile.sections.length ||
+          saved.sections.some((section, position) => ['id', 'heading', 'headingHtml', 'html']
+            .some(field => section?.[field] !== profile.sections[position][field]))) {
+        throw new Error('后台未确认栏目配置。当前修改仍在编辑框中，请先备份修改，再刷新后重试。');
+      }
       if (saved && (!Object.hasOwn(saved, 'teachingHtml') || !Object.hasOwn(saved, 'textFormats'))) {
         throw new Error('后台尚未支持最新表格和文字格式，请先更新 cos-content 函数。当前编辑内容仍保留在页面中，请勿关闭页面。');
       }
-      const stored = saved || { ...profile, updatedAt: null };
+      const stored = saved;
       if (JSON.stringify(collectProfile()) === JSON.stringify(profile)) {
         applyProfile(stored);
         setStatus('修改已保存到 COS', false);

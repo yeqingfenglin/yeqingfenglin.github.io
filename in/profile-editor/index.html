@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>修改个人主页</title>
-  <link rel="stylesheet" href="/out/assets/out.css?v=20260905-link-colors">
-  <link rel="stylesheet" href="/in/profile-editor/editor.css?v=20260905-fixed-tables">
+  <link rel="stylesheet" href="/out/assets/out.css?v=20261223-sections">
+  <link rel="stylesheet" href="/in/profile-editor/editor.css?v=20261223-sections">
   <script src="/out/assets/theme.js"></script>
 </head>
 <body>
@@ -24,7 +24,7 @@
   </header>
 
   <div class="editor-notice">
-    <strong>编辑提示：</strong>拖动文本框右下角可调整编辑大小。Education 和 Teaching 直接填写两列表格；将鼠标移到两列之间可拖动调整宽度。点击头像可选择照片，点击主页中的文字即可修改。选中个别文字后可用工具栏增加超链接。可在“增加超链接”中上传文件，给 PDF 等文字添加下载链接。只有正文中引用的附件会随主页发布，上传后请插入链接并保存。头像上限 10 MB，普通文件上限 25 MB。
+    点击头像更换照片，点击标题或正文直接编辑。拖动文本框右下角可以调整大小，拖动表格两列之间的分隔线可以调整列宽。选中文字后使用“增加超链接”插入网址或上传附件。只有正文中引用的附件会随主页发布。头像上限 10 MB，普通文件上限 25 MB。
   </div>
 
   <div class="format-toolbar" role="toolbar" aria-label="文字格式工具">
@@ -63,9 +63,19 @@
     </aside>
 
     <article class="academic-main">
+      <div class="section-manager">
+        <div class="section-manager-bar">
+          <strong>主页栏目 <span id="section-count"></span></strong>
+          <select id="restore-section-select" aria-label="重新加入原有栏目" hidden></select>
+          <button type="button" id="add-section-button"><span aria-hidden="true">＋</span> 增加标题</button>
+        </div>
+        <p id="section-hint">每个标题对应一个正文框。保存后，公开主页的顶部导航会按这里的顺序自动更新。</p>
+        <nav id="section-index" aria-label="跳转到要编辑的栏目"></nav>
+      </div>
+
+      <div id="profile-sections">
       <section id="about">
         <h1 class="editable-text" data-field="aboutHeading" contenteditable="true" spellcheck="true"></h1>
-        <p class="last-updated">Changes remain private until you select “保存修改”.</p>
         <div class="lead editable-rich" data-field="aboutHtml" contenteditable="true" spellcheck="true"></div>
       </section>
 
@@ -97,6 +107,8 @@
         </div>
         <div class="experience-actions"><button type="button" data-experience-field="teachingHtml" data-experience-action="add">增加经历</button><button type="button" data-experience-field="teachingHtml" data-experience-action="delete">删除当前行</button><span>左列：时间 · 右列：内容 · 两列之间可拖动</span></div>
       </section>
+      </div>
+      <div id="inactive-sections" hidden></div>
 
       <section id="files">
         <h2>文件下载链接（仅编辑器可见）</h2>
@@ -107,6 +119,22 @@
       </section>
     </article>
   </main>
+
+  <template id="section-tools">
+    <div class="section-tools" role="group">
+      <span class="section-position"></span>
+      <button type="button" data-section-action="up">↑ 上移</button>
+      <button type="button" data-section-action="down">↓ 下移</button>
+      <button type="button" data-section-action="insert">＋ 在下方增加</button>
+      <button type="button" data-section-action="remove">删除栏目</button>
+    </div>
+  </template>
+  <template id="custom-section">
+    <section class="custom-section">
+      <h2 class="editable-text" contenteditable="true" spellcheck="true" role="textbox" aria-label="栏目标题" data-placeholder="输入标题"></h2>
+      <div class="editable-rich" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="栏目正文" data-placeholder="在这里输入正文…"></div>
+    </section>
+  </template>
 
   <dialog id="link-dialog" aria-labelledby="link-dialog-title">
     <h2 id="link-dialog-title">增加超链接</h2>
@@ -124,6 +152,7 @@
   <div id="save-bar" class="save-bar" hidden>
     <span id="save-status" role="status">尚未保存新的修改</span>
     <span id="publication-status" role="status" hidden></span>
+    <button id="undo-section-button" type="button" class="restore-button" hidden>撤销删除栏目</button>
     <button id="republish-button" type="button" class="restore-button" hidden>重新发布已保存版本</button>
     <button id="restore-button" type="button" class="restore-button">恢复已保存内容</button>
     <button id="save-button" type="button" class="save-button">保存修改</button>
@@ -132,9 +161,10 @@
   <script src="/supabase-config.js"></script>
   <script src="/content-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/out/assets/profile-content.js?v=20260905-fixed-tables"></script>
+  <script src="/out/assets/profile-content.js?v=20261223-sections"></script>
   <script src="/in/profile-editor/experience-editor.js?v=20260905-prepend"></script>
-  <script src="/in/profile-editor/editor.js?v=20261223-publication-status"></script>
+  <script src="/in/profile-editor/section-editor.js?v=20261223-sections"></script>
+  <script src="/in/profile-editor/editor.js?v=20261223-sections"></script>
 </body>
 </html>
 
